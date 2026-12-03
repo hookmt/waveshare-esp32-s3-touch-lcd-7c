@@ -1,5 +1,23 @@
 # Waveshare ESP32-S3-Touch-LCD-7C - Smart Home Hub & Voice Satellite
 
+## Steruj domem głosem i dotykiem
+
+7C to przede wszystkim satelita głosowy dla Home Assistanta. Możesz wydawać mu polecenia, by sterować domem i multimediami, oraz słuchać odpowiedzi asystenta.
+
+Duży, wyraźny ekran dotykowy pozwala wygodnie sterować urządzeniami i sprawdzać ich stan. Może zastąpić zegar i stację pogodową, a podczas słuchania muzyki lub radia wyświetlać informacje o odtwarzanej stacji albo utworze.
+
+Wygląd ekranu, dostępne informacje i przyciski możesz dopasować do swojego domu samodzielnie lub z pomocą asystenta AI. Dostępne funkcje zależą od Twojego Home Assistanta, urządzeń i konfiguracji.
+
+## Control your home by voice and touch
+
+7C is first and foremost a voice assistant satellite for Home Assistant. You can use spoken commands to control your home and media, and listen to the assistant's replies.
+
+Its large, clear touchscreen makes it easy to control devices and check their status. It can take the place of a clock and weather station, and display information about the radio station or track you are listening to.
+
+You can adapt the screen, information and controls to your home yourself or with help from an AI assistant. Available features depend on your Home Assistant setup, devices and configuration.
+
+**Zobacz, jak działa 7C / See 7C in action:** [film demonstracyjny / demonstration video (MP4, ok. 43 MB)](https://github.com/hookmt/waveshare-esp32-s3-touch-lcd-7c/releases/download/v1.0.0/7c_touch_spider_demo.mp4). Plik zostanie pobrany / The file will be downloaded.
+
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.10.2-blue.svg)](https://esphome.io)
 [![Hardware](https://img.shields.io/badge/Board-Waveshare%20ESP32--S3--Touch--LCD--7C-orange.svg)](https://www.waveshare.com)
 [![Resolution](https://img.shields.io/badge/Display-800x480%20Capacitive%20Touch-brightgreen.svg)]()
@@ -9,8 +27,6 @@ A production-grade, 7-inch **Smart Home Touch Hub and Voice Assistant Endpoint**
 
 ![Waveshare 7C Touch Panel](hardware/05_front_assembled_desk.jpg)
 
-> [!NOTE]
-> **Video Demonstration:** A live video demo showcasing responsive touchscreen navigation, internet radio playback, and direct remote control of the **Spider** Hi-Fi audio player is available in [GitHub Release v1.0.0](https://github.com/hookmt/waveshare-esp32-s3-touch-lcd-7c/releases/tag/v1.0.0) or direct download: [7c_touch_spider_demo.mp4](https://github.com/hookmt/waveshare-esp32-s3-touch-lcd-7c/releases/download/v1.0.0/7c_touch_spider_demo.mp4).
 
 
 ---
