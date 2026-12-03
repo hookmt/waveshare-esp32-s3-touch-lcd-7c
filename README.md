@@ -6,7 +6,7 @@
 
 Duży, wyraźny ekran dotykowy pozwala wygodnie sterować urządzeniami i sprawdzać ich stan. Może zastąpić zegar i stację pogodową, a podczas słuchania muzyki lub radia wyświetlać informacje o odtwarzanej stacji albo utworze.
 
-Wygląd ekranu, dostępne informacje i przyciski możesz dopasować do swojego domu samodzielnie lub z pomocą asystenta AI. Dostępne funkcje zależą od Twojego Home Assistanta, urządzeń i konfiguracji.
+Wygląd ekranu, dostępne informacje i przyciski możesz dopasować do swojego domu samodzielnie lub z pomocą asystenta AI. Dostępne funkcje zależą od Twojego Home Assistanta, urządzeń, konfiguracji i Twojej wyobraźni.
 
 ## Control your home by voice and touch
 
@@ -14,7 +14,7 @@ Wygląd ekranu, dostępne informacje i przyciski możesz dopasować do swojego d
 
 Its large, clear touchscreen makes it easy to control devices and check their status. It can take the place of a clock and weather station, and display information about the radio station or track you are listening to.
 
-You can adapt the screen, information and controls to your home yourself or with help from an AI assistant. Available features depend on your Home Assistant setup, devices and configuration.
+You can adapt the screen, information and controls to your home yourself or with help from an AI assistant. Available features depend on your Home Assistant setup, devices, configuration and imagination.
 
 **Zobacz, jak działa 7C / See 7C in action:** [film demonstracyjny / demonstration video (MP4, ok. 43 MB)](https://github.com/hookmt/waveshare-esp32-s3-touch-lcd-7c/releases/download/v1.0.0/7c_touch_spider_demo.mp4). Plik zostanie pobrany / The file will be downloaded.
 
