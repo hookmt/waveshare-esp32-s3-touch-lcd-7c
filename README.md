@@ -18,7 +18,7 @@ You can adapt the screen, information and controls to your home yourself or with
 
 **Zobacz, jak działa 7C / See 7C in action:** [film demonstracyjny / demonstration video (MP4, ok. 43 MB)](https://github.com/hookmt/waveshare-esp32-s3-touch-lcd-7c/releases/download/v1.0.0/7c_touch_spider_demo.mp4). Plik zostanie pobrany / The file will be downloaded.
 
-[![ESPHome](https://img.shields.io/badge/ESPHome-2026.10.2-blue.svg)](https://esphome.io)
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.2-blue.svg)](https://esphome.io)
 [![Hardware](https://img.shields.io/badge/Board-Waveshare%20ESP32--S3--Touch--LCD--7C-orange.svg)](https://www.waveshare.com)
 [![Resolution](https://img.shields.io/badge/Display-800x480%20Capacitive%20Touch-brightgreen.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -42,6 +42,9 @@ A production-grade, 7-inch **Smart Home Touch Hub and Voice Assistant Endpoint**
   * **Field Endurance:** Delivered **10 hours 35 minutes** of continuous active touchscreen operation on battery alone.
 * **Power Efficiency:** Consumes only **~1.5 W** under typical wall power operation.
 * **Home Automation Control:** Native tabs for living areas, room scenes, digital flip-clock, and weather updates.
+* **What's New in v1.1.0 (Firmware v1.18 / ESPHome 2026.12.2):**
+  * **Event-Driven LVGL UI:** Replaced the 1s/5s full-screen polling loop with HA time-sync/minute-boundary clock updates, per-subsystem footer scripts, `80 ms` debounced active-tab refreshes (weather & lighting), and conditional Spider media list updates (only when the Audio tab and selection overlay are open).
+  * **ESPHome 2026.12 (`ESP-IDF 6.1.1`) Audio Stack:** Updated `components/esp_audio_stack` (`esp_dl` `stdint.h` compat, `i2s_chan_config_t::id` type portability, and `esp_audio_effects 1.4.6` decimation buffer sizing) plus clean single built-in wake word (`okay_nabu`, easily swappable for custom models like `Hey Luna v3`).
 
 ---
 
@@ -78,8 +81,11 @@ In this deployment, the **7C Panel** serves as the central bedside touch control
 ## Repository Structure
 
 ```text
+├── LICENSE                              # MIT License (hookmt + upstream esp_audio_stack notice)
+├── THIRD_PARTY_NOTICES.md               # Upstream and Espressif component notices
 ├── components/
-│   └── esp_audio_stack/                 # Custom ESPHome audio driver for ES7210 AEC & I2S
+│   └── esp_audio_stack/                 # Custom ESPHome audio driver (MIT, derived from n-IA-hane/esphome-audio-stack)
+│       └── LICENSE
 ├── esphome/
 │   ├── esp32_s3_touch_lcd_7c.yaml       # Main production firmware configuration
 │   └── secrets.yaml.example             # Network credentials template
@@ -104,17 +110,19 @@ In this deployment, the **7C Panel** serves as the central bedside touch control
   * **Ochrona programowa:** przy spadku napięcia do **≤ 3,20 V** ESPHome natychmiast wyłącza podświetlenie, przetwornicę LCD i usypia procesor (deep sleep), chroniąc ogniwa przed degradacją.
   * **Ochrona sprzętowa:** moduł BMS 1S (3A) zabezpiecza koszyk 2x 18650 (układ 1S2P, ~4400 mAh) przed zwarciem i przeładowaniem.
   * **Wynik testu poligonowego:** panel przepracował nieprzerwanie **10 godzin i 35 minut** na zasilaniu bateryjnym przy normalnym, aktywnym użytkowaniu. Średni pobór mocy z sieci to zaledwie **~1,5 W**.
+* **Nowości w wydaniu `v1.1.0` (firmware `v1.18`, `ESPHome 2026.12.2`):** zastąpiono odpytywanie interfejsu co 1 s / 5 s odświeżaniem zdarzeniowym (zegar na zmianę minuty, rozdzielone skrypty stopki, odświeżanie aktywnej karty pogody/świateł z debouncem `80 ms`, odświeżanie listy Spider tylko gdy jest otwarta), dodano pojedynczy wbudowany model wybudzania (`okay_nabu`, z możliwością podmiany np. na `Hey Luna v3`) oraz poprawki zgodności `components/esp_audio_stack` dla `ESPHome 2026.12` (`ESP-IDF 6.1.1`, `esp_audio_effects 1.4.6`).
 
 ### 🤖 Dostosowanie do Twojego systemu z pomocą AI (AI-First Customization)
-Udostępniony plik YAML jest kompletny, w 100% przetestowany na działającym urządzeniu i gotowy do wgrania, ale jest dostosowany do mojego systemu domowego (konkretne nazwy encji, stref, odtwarzacza Spider i struktura `secrets.yaml`). 
+Udostępniony plik YAML bazuje na działającej konfiguracji `v1.18` autora (sprawdzonej fizycznie na panelu 7C w `ESPHome 2026.12.2`), zanonimizowanej przez `substitutions` i wbudowany model `okay_nabu` (publiczny wariant z `okay_nabu` zweryfikowano statycznie bez osobnego flashowania). Plik jest dostosowany do systemu autora (nazwy encji, stref, odtwarzacza Spider i struktura `secrets.yaml`), więc przed wgraniem należy dopasować go do własnej instalacji.
 
 Jeśli chcesz go zrozumieć i szybko dostosować do Twojego systemu Home Assistant, nie musisz ręcznie analizować setek linii kodu. Skopiuj poniższy prompt i wklej go razem z plikiem `esphome/esp32_s3_touch_lcd_7c.yaml` do swojego asystenta AI (ChatGPT, Claude, Cursor, Antigravity):
 
 > **Prompt dla Twojego Agenta / Czatu AI:**
 > "Wklejam działający, kompletny plik konfiguracyjny ESPHome. Jest on skonfigurowany pod system autora. Pomóż mi dostosować go do mojego systemu Home Assistant:
-> 1. Wyjaśnij mi krótko strukturę pliku i wskaż miejsca wymagające zmian pod mój dom (dostęp do Wi-Fi, odwołania do mojego secrets.yaml, czułość wake worda, dotyk LVGL, encje odtwarzacza Spider).
+> 1. Wyjaśnij mi krótko strukturę pliku i wskaż miejsca wymagające zmian pod mój dom (dostęp do Wi-Fi, odwołania do mojego secrets.yaml, czułość wake worda, diody LED / ekran LVGL, encje odtwarzacza Spider).
 > 2. Jeśli masz dostęp do mojego Home Assistanta przez serwer MCP, przejrzyj moje encje i dopasuj nazwy głośników, powiadomień oraz pokoi bezpośrednio do mojej instalacji.
-> 3. Zwróć mi gotowy, czysty plik YAML przygotowany do wgrania na moje urządzenie."
+> 3. Wskaż potrzebne skrypty, helpery i inne zależności Home Assistanta. Jeśli czegoś nie wiesz, zapytaj mnie, nie zgaduj. Pomóż mi je dostosować lub przygotować.
+> 4. Zwróć mi czysty plik YAML i opisz, jak sprawdzić go przed wgraniem oraz czego nie udało się zweryfikować."
 
 ---
 
@@ -133,7 +141,7 @@ esphome run esphome/esp32_s3_touch_lcd_7c.yaml
 ```
 
 ### 3. Tailoring to Your Home Assistant using AI (AI-First Customization)
-The provided YAML file is complete, fully tested on physical hardware, and ready to flash, but it is tailored to the author's home setup (entity names, room media players, Spider audio controls, and secrets mapping).
+The provided YAML file is based on the author's production `v1.18` configuration (verified on the physical 7C panel in `ESPHome 2026.12.2`), sanitized for public use with `substitutions` and the built-in `okay_nabu` wake word (the public `okay_nabu` adaptation was verified statically without separate hardware re-flashing). It references the author's example Home Assistant entity names, Spider media player controls, and `secrets.yaml` keys, which you should adapt to your installation before flashing.
 
 If you want to understand it and adapt it to your own Home Assistant instance, you do not need to manually parse hundreds of lines of code. Simply copy the prompt below and paste it along with `esphome/esp32_s3_touch_lcd_7c.yaml` into your AI assistant (ChatGPT, Claude, Cursor, or Antigravity):
 
@@ -141,11 +149,13 @@ If you want to understand it and adapt it to your own Home Assistant instance, y
 > "I am providing a complete, working ESPHome configuration file tailored to the author's setup. Please help me adapt it to my own Home Assistant environment:
 > 1. Briefly explain the key blocks and highlight what needs to be adjusted for my home (Wi-Fi credentials, secrets.yaml mapping, wake-word sensitivity, LVGL touch controls, Spider media player entities).
 > 2. If you have MCP access to my Home Assistant, inspect my entities and automatically align media player names, notify services, and area names to match my setup.
-> 3. Provide a ready-to-flash, customized YAML file tailored for my device."
+> 3. Identify required Home Assistant scripts, helpers, and other dependencies. If anything is unclear, ask me instead of guessing. Help me adapt or prepare them.
+> 4. Provide a clean YAML file and explain how to validate it before flashing, including anything you could not verify."
 
 ---
 
 ## License & Attribution
 
 Designed and maintained by **hookmt** ([GitHub](https://github.com/hookmt)).
-Open-source under the MIT License.
+Open-source under the [MIT License](LICENSE).
+Audio stack driver in `components/esp_audio_stack` is derived from [`n-IA-hane/esphome-audio-stack`](https://github.com/n-IA-hane/esphome-audio-stack) (MIT License; see [`components/esp_audio_stack/LICENSE`](components/esp_audio_stack/LICENSE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).

@@ -9,6 +9,8 @@ Multi-rate support: set output_sample_rate to convert mic audio internally.
 If output_sample_rate is omitted, no rate conversion occurs (backward compatible).
 """
 
+from pathlib import Path
+
 from esphome import automation, pins
 import esphome.codegen as cg
 from esphome.components import i2c, psram
@@ -682,6 +684,10 @@ async def to_code(config):
         # newest supported minor line for pre-v3 silicon, not a historical pin.
         audio_effects_ref = "~1.3"
     add_idf_component(name="espressif/esp_audio_effects", ref=audio_effects_ref)
+    add_idf_component(
+        name="esp_dl_compat",
+        path=str(Path(__file__).parent / "idf_components" / "esp_dl_compat"),
+    )
     if has_hardware_codec:
         add_idf_component(name="espressif/esp_codec_dev", ref=ESP_CODEC_DEV_REF)
     await cg.register_component(var, config)

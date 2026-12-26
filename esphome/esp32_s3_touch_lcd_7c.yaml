@@ -1,8 +1,8 @@
-﻿# ==============================================================================
+# ==============================================================================
 # Waveshare ESP32-S3-Touch-LCD-7C - Smart Home Touch Panel & Voice Hub
 # Hardware: Waveshare ESP32-S3-Touch-LCD-7C (800x480 Capacitive Touch, ES7210 AEC, ES8311, BQ27220)
 # Power: 5V/7-36V DC or 2x 18650 (1S2P) with BMS 1S protection
-# Firmware: ESPHome 2026.10.2 + LVGL 8 + Custom Audio Stack
+# Firmware: ESPHome 2026.12.2 + LVGL 8 + Custom Audio Stack (ESP-IDF 6.1)
 # Author: hookmt (https://github.com/hookmt)
 # ==============================================================================
 
@@ -12,11 +12,10 @@ substitutions:
   # Home Assistant entities (customize to your setup)
   weather_entity: "weather.dom"
   spider_media_player: "media_player.spider_one_audio_receiver_2"
-
 esphome:
   name: ${device_name}
   friendly_name: ${friendly_name}
-  comment: "Waveshare ESP32-S3-Touch-LCD-7C-BOX - candidate 1.15: Google Weather for panel weather display"
+  comment: "Waveshare ESP32-S3-Touch-LCD-7C-BOX - v1.18 event-driven UI"
   on_boot:
     # Magistrala I2C (priorytet 1000) jest gotowa, a display/LVGL jeszcze nie.
     - priority: 900
@@ -25,7 +24,7 @@ esphome:
             const uint8_t direction[] = {0x02, 0x3F, 0x00};
             const auto direction_error = id(bus_internal).write(0x24, direction, sizeof(direction));
             if (direction_error != i2c::ERROR_OK) {
-              ESP_LOGE("ch32v006", "Nie udaĹ‚o siÄ™ ustawiÄ‡ kierunku EXIO (I2C 0x24), kod=%d", direction_error);
+              ESP_LOGE("ch32v006", "Nie udało się ustawić kierunku EXIO (I2C 0x24), kod=%d", direction_error);
               return;
             }
 
@@ -34,24 +33,24 @@ esphome:
             const uint8_t outputs_reset[] = {0x03, 0x32, 0x00};
             const auto reset_error = id(bus_internal).write(0x24, outputs_reset, sizeof(outputs_reset));
             if (reset_error != i2c::ERROR_OK) {
-              ESP_LOGE("ch32v006", "Nie udaĹ‚o siÄ™ utrzymaÄ‡ LCD w resecie (I2C 0x24), kod=%d", reset_error);
+              ESP_LOGE("ch32v006", "Nie udało się utrzymać LCD w resecie (I2C 0x24), kod=%d", reset_error);
               return;
             }
 
             id(panel_exio_shadow) = 0x0032;
             esphome::delay(30);
 
-            // Zwolnienie resetu LCD. PodĹ›wietlenie i wzmacniacz pozostajÄ… wyĹ‚Ä…czone.
+            // Zwolnienie resetu LCD. Podświetlenie i wzmacniacz pozostają wyłączone.
             const uint8_t outputs_released[] = {0x03, 0x33, 0x00};
             const auto release_error = id(bus_internal).write(0x24, outputs_released, sizeof(outputs_released));
             if (release_error != i2c::ERROR_OK) {
-              ESP_LOGE("ch32v006", "Nie udaĹ‚o siÄ™ zwolniÄ‡ resetu LCD (I2C 0x24), kod=%d", release_error);
+              ESP_LOGE("ch32v006", "Nie udało się zwolnić resetu LCD (I2C 0x24), kod=%d", release_error);
             } else {
               id(panel_exio_shadow) = 0x0033;
-              ESP_LOGI("ch32v006", "CH32V006 skonfigurowany; LCD_RST zwolniony, PA_CTRL i podĹ›wietlenie wyĹ‚Ä…czone");
+              ESP_LOGI("ch32v006", "CH32V006 skonfigurowany; LCD_RST zwolniony, PA_CTRL i podświetlenie wyłączone");
             }
 
-    # Zastosuj zapamiÄ™tanÄ… jasnoĹ›Ä‡ dopiero po inicjalizacji ekranu i LVGL.
+    # Zastosuj zapamiętaną jasność dopiero po inicjalizacji ekranu i LVGL.
     - priority: -100
       then:
         # Check after component initialization, before enabling the backlight.
@@ -175,7 +174,7 @@ esp_audio_stack:
   processor_id: panel_afe
   i2s_num: 1
   sample_rate: 48000
-  # Dziedziczy poprawkÄ™ DMA z v0.59, zmianÄ… tej wersji jest kompaktowy widok Ĺ›wiateĹ‚.
+  # Dziedziczy poprawkę DMA z v0.59, zmianą tej wersji jest kompaktowy widok świateł.
   dma_desc_num: 3
   bits_per_sample: 16
   slot_bit_width: 16
@@ -210,7 +209,7 @@ esp_audio_stack:
           const uint8_t bytes[] = {0x03, static_cast<uint8_t>(state), static_cast<uint8_t>(state >> 8)};
           const auto result = id(bus_internal).write(0x24, bytes, sizeof(bytes));
           if (result == i2c::ERROR_OK) id(panel_exio_shadow) = state;
-          ESP_LOGI("panel_audio", "v1.7 amp required: result=%d shadow=%04X", result, id(panel_exio_shadow));
+          ESP_LOGI("panel_audio", "v1.18 amp required: result=%d shadow=%04X", result, id(panel_exio_shadow));
   on_amplifier_idle:
     then:
       - lambda: |-
@@ -218,7 +217,7 @@ esp_audio_stack:
           const uint8_t bytes[] = {0x03, static_cast<uint8_t>(state), static_cast<uint8_t>(state >> 8)};
           const auto result = id(bus_internal).write(0x24, bytes, sizeof(bytes));
           if (result == i2c::ERROR_OK) id(panel_exio_shadow) = state;
-          ESP_LOGI("panel_audio", "v1.7 amp idle: result=%d shadow=%04X", result, id(panel_exio_shadow));
+          ESP_LOGI("panel_audio", "v1.18 amp idle: result=%d shadow=%04X", result, id(panel_exio_shadow));
 
 microphone:
   - platform: esp_audio_stack
@@ -250,7 +249,7 @@ media_source:
     persistent_ring_buffer: true
     task_stack_in_psram: true
 
-# Lokalna encja jest wyĹ‚Ä…cznie wyjĹ›ciem komunikatĂłw Assist, budzika i minutnika.
+# Lokalna encja jest wyłącznie wyjściem komunikatów Assist, budzika i minutnika.
 media_player:
   - platform: speaker_source
     id: spider2_player
@@ -268,7 +267,7 @@ media_player:
       - script.stop: panel_ww_restart
       - micro_wake_word.stop:
           id: panel_mww
-      - logger.log: "v1.7 TTS: announcement started"
+      - logger.log: "v1.18 TTS: announcement started"
     on_state:
       - script.execute: panel_va_status_refresh
       - script.execute: panel_va_status_monitor
@@ -288,7 +287,7 @@ voice_assistant:
   noise_suppression_level: 0
   auto_gain: 0dBFS
   on_client_connected:
-    - logger.log: "v1.7 Assist: Home Assistant connected"
+    - logger.log: "v1.18 Assist: Home Assistant connected"
     - lambda: |-
         id(panel_ha_connected) = true;
         id(panel_va_event_phase) = 0;
@@ -296,11 +295,11 @@ voice_assistant:
         id(panel_va_audio_seen) = false;
         id(panel_va_quiet_since) = 0;
     - script.execute: panel_va_status_refresh
-    - micro_wake_word.enable_model: panel_model_alexa
+    - script.execute: panel_footer_ha
     - micro_wake_word.enable_model: panel_model_okay_nabu
     - script.execute: panel_ww_restart
   on_client_disconnected:
-    - logger.log: "v1.7 Assist: Home Assistant disconnected"
+    - logger.log: "v1.18 Assist: Home Assistant disconnected"
     - script.stop: panel_va_status_monitor
     - lambda: |-
         id(panel_ha_connected) = false;
@@ -309,6 +308,7 @@ voice_assistant:
         id(panel_va_audio_seen) = false;
         id(panel_va_quiet_since) = 0;
     - script.execute: panel_va_status_refresh
+    - script.execute: panel_footer_ha
     - script.stop: panel_ww_restart
     - micro_wake_word.stop:
         id: panel_mww
@@ -316,7 +316,7 @@ voice_assistant:
     - script.stop: panel_ww_restart
     - micro_wake_word.stop:
         id: panel_mww
-    - logger.log: "v1.7 Assist: pipeline started"
+    - logger.log: "v1.18 Assist: pipeline started"
     - script.stop: panel_va_status_monitor
     - lambda: |-
         id(panel_va_event_phase) = 1;
@@ -326,37 +326,36 @@ voice_assistant:
     - script.execute: panel_va_status_refresh
     - script.execute: panel_va_status_monitor
   on_listening:
-    - logger.log: "v1.7 Assist: microphone listening"
+    - logger.log: "v1.18 Assist: microphone listening"
     - lambda: id(panel_va_event_phase) = 2;
     - script.execute: panel_va_status_refresh
     - script.execute: panel_va_status_monitor
-    # Kandydat: dodatkowy sygnaĹ‚ przy nasĹ‚uchu wyĹ‚Ä…czony.
+    # Kandydat: dodatkowy sygnał przy nasłuchu wyłączony.
   on_stt_end:
-    - logger.log: "v1.7 Assist: speech-to-text finished"
+    - logger.log: "v1.18 Assist: speech-to-text finished"
     - lambda: id(panel_va_event_phase) = 1;
     - script.execute: panel_va_status_refresh
     - script.execute: panel_va_status_monitor
   on_tts_start:
-    - logger.log: "v1.7 Assist: TTS response started"
+    - logger.log: "v1.18 Assist: TTS response started"
     - lambda: |-
         id(panel_va_event_phase) = 3;
         id(panel_va_audio_seen) = false;
         id(panel_va_quiet_since) = 0;
     - script.execute: panel_va_status_refresh
     - script.execute: panel_va_status_monitor
-    - script.execute: panel_tts_ui_window
   on_tts_end:
-    - logger.log: "v1.7 Assist: TTS response generated"
+    - logger.log: "v1.18 Assist: TTS response generated"
     - script.execute: panel_va_status_refresh
     - script.execute: panel_va_status_monitor
   on_end:
-    - logger.log: "v1.7 Assist: pipeline ended; reconcile current status"
+    - logger.log: "v1.18 Assist: pipeline ended; reconcile current status"
     - lambda: id(panel_va_run_ended) = true;
     - script.execute: panel_va_status_refresh
     - script.execute: panel_va_status_monitor
     - script.execute: panel_ww_restart
   on_error:
-    - logger.log: "v1.7 Assist: pipeline error"
+    - logger.log: "v1.18 Assist: pipeline error"
     - script.stop: panel_va_status_monitor
     - lambda: |-
         id(panel_va_event_phase) = 4;
@@ -365,7 +364,7 @@ voice_assistant:
         id(panel_va_quiet_since) = 0;
     - script.execute: panel_va_status_refresh
     - script.execute: panel_ww_restart
-# ZgodnoĹ›Ä‡ ze Spiderem: API bez szyfrowania, OTA bez hasĹ‚a i szyfrowania.
+# Zgodność ze Spiderem: API bez szyfrowania, OTA bez hasła i szyfrowania.
 api:
 
 ota:
@@ -393,7 +392,7 @@ button:
     on_press:
       - script.execute: panel_battery_sleep
   - platform: template
-    name: "${friendly_name} test gĹ‚oĹ›nika"
+    name: "${friendly_name} test głośnika"
     id: panel_speaker_test_button
     icon: "mdi:speaker-play"
     on_press:
@@ -410,7 +409,7 @@ button:
     id: panel_assist_abort_button
     icon: mdi:microphone-off
     on_press:
-      # voice_assistant.stop kieruje STOP wyĹ‚Ä…cznie do kanaĹ‚u ogĹ‚oszeĹ„ VA.
+      # voice_assistant.stop kieruje STOP wyłącznie do kanału ogłoszeń VA.
       - voice_assistant.stop:
           id: panel_assist
 
@@ -421,7 +420,7 @@ script:
       - lambda: |-
           id(panel_battery_shutdown) = true;
           id(panel_ui_ready) = false;
-          ESP_LOGW("panel_battery", "v1.15 software sleep: U=%.3f V; reconnect power, charge, then RESET. BAT remains connected.", id(panel_battery_voltage).state);
+          ESP_LOGW("panel_battery", "v1.18 software sleep: U=%.3f V; reconnect power, charge, then RESET. BAT remains connected.", id(panel_battery_voltage).state);
       - script.stop: panel_ww_restart
       - script.stop: panel_va_status_monitor
       - script.stop: panel_wake_chime_play
@@ -452,7 +451,7 @@ script:
           if (result == i2c::ERROR_OK) {
             id(panel_exio_shadow) = off;
           } else {
-            ESP_LOGE("panel_battery", "v1.15 peripheral OFF failed: I2C=%d; hardware protection is required", result);
+            ESP_LOGE("panel_battery", "v1.18 peripheral OFF failed: I2C=%d; hardware protection is required", result);
           }
       - deep_sleep.enter: panel_battery_deep_sleep
 
@@ -485,7 +484,7 @@ script:
                   if (!std::isfinite(soc)) return lv_color_hex(0x8D969F);
                   return lv_color_hex(soc <= 20.0f ? 0xFF5252 : 0x00E676);
 
-  # Etap I: dane HA sÄ… odbierane stale, kontrolki tylko na aktywnej karcie.
+  # Etap I: dane HA są odbierane stale, kontrolki tylko na aktywnej karcie.
   - id: panel_refresh_clock
     mode: restart
     parameters:
@@ -531,14 +530,14 @@ script:
                 id: lbl_clock_weekday
                 text: !lambda |-
                   const auto now = id(panel_ha_time).now();
-                  static const char *weekdays[] = {"", "NIEDZIELA", "PONIEDZIAĹEK", "WTOREK", "ĹšRODA", "CZWARTEK", "PIÄ„TEK", "SOBOTA"};
+                  static const char *weekdays[] = {"", "NIEDZIELA", "PONIEDZIAŁEK", "WTOREK", "ŚRODA", "CZWARTEK", "PIĄTEK", "SOBOTA"};
                   if (now.day_of_week < 1 || now.day_of_week > 7) return std::string("--");
                   return std::string(weekdays[now.day_of_week]);
             - lvgl.label.update:
                 id: lbl_clock_date
                 text: !lambda |-
                   const auto now = id(panel_ha_time).now();
-                  static const char *months[] = {"", "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "wrzeĹ›nia", "paĹşdziernika", "listopada", "grudnia"};
+                  static const char *months[] = {"", "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"};
                   char value[32];
                   if (now.month < 1 || now.month > 12) {
                     snprintf(value, sizeof(value), "%02d.%02d.%04d", now.day_of_month, now.month, now.year);
@@ -554,6 +553,7 @@ script:
   - id: panel_refresh_dom_ui
     mode: restart
     then:
+      - delay: 80ms
       - if:
           condition:
             lambda: return id(panel_ui_ready) && id(panel_active_tab_index) == 0;
@@ -576,9 +576,9 @@ script:
             - lvgl.label.update:
                 id: lbl_weather_temp
                 text: !lambda |-
-                  if (!id(panel_weather_temp).has_state()) return std::string("--.-Â°C");
+                  if (!id(panel_weather_temp).has_state()) return std::string("--.-°C");
                   char value[16];
-                  snprintf(value, sizeof(value), "%.1fÂ°C", id(panel_weather_temp).state);
+                  snprintf(value, sizeof(value), "%.1f°C", id(panel_weather_temp).state);
                   return std::string(value);
             - lvgl.label.update:
                 id: lbl_weather_condition
@@ -586,13 +586,13 @@ script:
                   if (!id(panel_weather_condition).has_state()) return std::string("BRAK DANYCH POGODOWYCH");
                   const auto state = id(panel_weather_condition).state;
                   if (state == "clear-night") return std::string("BEZCHMURNA NOC");
-                  if (state == "sunny") return std::string("SĹONECZNIE");
-                  if (state == "partlycloudy") return std::string("CZÄĹšCIOWE ZACHMURZENIE");
+                  if (state == "sunny") return std::string("SŁONECZNIE");
+                  if (state == "partlycloudy") return std::string("CZĘŚCIOWE ZACHMURZENIE");
                   if (state == "cloudy") return std::string("POCHMURNO");
                   if (state == "rainy") return std::string("DESZCZ");
                   if (state == "pouring") return std::string("ULEWA");
-                  if (state == "fog") return std::string("MGĹA");
-                  if (state == "snowy") return std::string("ĹšNIEG");
+                  if (state == "fog") return std::string("MGŁA");
+                  if (state == "snowy") return std::string("ŚNIEG");
                   if (state == "windy") return std::string("WIETRZNIE");
                   if (state == "windy-variant") return std::string("WIETRZNIE I POCHMURNO");
                   return state;
@@ -606,9 +606,9 @@ script:
             - lvgl.label.update:
                 id: lbl_weather_feels_like
                 text: !lambda |-
-                  if (!id(panel_weather_feels_like).has_state()) return std::string("--.-Â°C");
+                  if (!id(panel_weather_feels_like).has_state()) return std::string("--.-°C");
                   char value[16];
-                  snprintf(value, sizeof(value), "%.1fÂ°C", id(panel_weather_feels_like).state);
+                  snprintf(value, sizeof(value), "%.1f°C", id(panel_weather_feels_like).state);
                   return std::string(value);
             - lvgl.label.update:
                 id: lbl_weather_pressure
@@ -628,6 +628,7 @@ script:
   - id: panel_refresh_bedroom_ui
     mode: restart
     then:
+      - delay: 80ms
       - if:
           condition:
             lambda: return id(panel_ui_ready) && id(panel_active_tab_index) == 2;
@@ -637,7 +638,7 @@ script:
                 text: !lambda |-
                   if (!id(panel_light_bed_kula).has_state()) return std::string("BRAK DANYCH");
                   if (id(panel_light_bed_kula).state == "on") return std::string("");
-                  if (id(panel_light_bed_kula).state == "off") return std::string("WYĹÄ„CZONA");
+                  if (id(panel_light_bed_kula).state == "off") return std::string("WYŁĄCZONA");
                   return std::string("BRAK DANYCH");
                 text_color: !lambda |-
                   if (!id(panel_light_bed_kula).has_state()) return lv_color_hex(0x8D969F);
@@ -647,7 +648,7 @@ script:
                 text: !lambda |-
                   if (!id(panel_light_bed_led).has_state()) return std::string("BRAK DANYCH");
                   if (id(panel_light_bed_led).state == "on") return std::string("");
-                  if (id(panel_light_bed_led).state == "off") return std::string("WYĹÄ„CZONA");
+                  if (id(panel_light_bed_led).state == "off") return std::string("WYŁĄCZONA");
                   return std::string("BRAK DANYCH");
                 text_color: !lambda |-
                   if (!id(panel_light_bed_led).has_state()) return lv_color_hex(0x8D969F);
@@ -657,7 +658,7 @@ script:
                 text: !lambda |-
                   if (!id(panel_light_bed_lamp).has_state()) return std::string("BRAK DANYCH");
                   if (id(panel_light_bed_lamp).state == "on") return std::string("");
-                  if (id(panel_light_bed_lamp).state == "off") return std::string("WYĹÄ„CZONA");
+                  if (id(panel_light_bed_lamp).state == "off") return std::string("WYŁĄCZONA");
                   return std::string("BRAK DANYCH");
                 text_color: !lambda |-
                   if (!id(panel_light_bed_lamp).has_state()) return lv_color_hex(0x8D969F);
@@ -690,6 +691,7 @@ script:
   - id: panel_refresh_home_ui
     mode: restart
     then:
+      - delay: 80ms
       - if:
           condition:
             lambda: return id(panel_ui_ready) && id(panel_active_tab_index) == 3;
@@ -750,6 +752,19 @@ script:
   - id: panel_refresh_footer_ui
     mode: restart
     then:
+      - script.execute: panel_footer_home
+      - script.execute: panel_footer_infra
+      - script.execute: panel_footer_doors
+      - script.execute: panel_footer_wifi
+      - script.execute: panel_footer_ha
+      - script.execute: panel_footer_mic
+      - script.execute: panel_footer_alarm
+      - script.execute: panel_footer_timer
+      - script.execute: panel_va_status_refresh
+
+  - id: panel_footer_home
+    mode: restart
+    then:
       - if:
           condition:
             lambda: return id(panel_ui_ready);
@@ -770,8 +785,16 @@ script:
                   const auto state = id(panel_home_state).state;
                   if (state == "OK") return std::string("DOM OK");
                   if (state == "UWAGA") return std::string("DOM");
-                  return std::string("DOM BĹÄ„D");
+                  return std::string("DOM BŁĄD");
                 text_color: 0xFFFFFF
+
+  - id: panel_footer_infra
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return id(panel_ui_ready);
+          then:
             - lvgl.widget.update:
                 id: status_infra_chip
                 bg_color: !lambda |-
@@ -790,6 +813,14 @@ script:
                   if (state == "UWAGA") return std::string("INFRA");
                   return std::string("INFRA");
                 text_color: 0xFFFFFF
+
+  - id: panel_footer_doors
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return id(panel_ui_ready);
+          then:
             - lvgl.widget.update:
                 id: status_doors_chip
                 bg_color: !lambda |-
@@ -801,7 +832,14 @@ script:
                   if (!id(panel_entry_open).has_state() || !id(panel_balcony_open).has_state()) return std::string("DRZWI ?");
                   return std::string((id(panel_entry_open).state || id(panel_balcony_open).state) ? "OTWARTE" : "ZAMK.");
                 text_color: 0xFFFFFF
-            - script.execute: panel_va_status_refresh
+
+  - id: panel_footer_wifi
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return id(panel_ui_ready);
+          then:
             - lvgl.label.update:
                 id: lbl_footer_wifi
                 text: !lambda |-
@@ -812,19 +850,51 @@ script:
                     snprintf(value, sizeof(value), "-- dBm");
                   }
                   return std::string(value);
+
+  - id: panel_footer_ha
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return id(panel_ui_ready);
+          then:
             - lvgl.label.update:
                 id: lbl_footer_ha_dot
                 text_color: !lambda |-
                   return lv_color_hex(id(panel_ha_connected) ? 0x40C4FF : 0x8D969F);
+
+  - id: panel_footer_mic
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return id(panel_ui_ready);
+          then:
             - lvgl.label.update:
                 id: lbl_footer_mic
                 text_color: !lambda |-
                   return lv_color_hex(id(panel_ww_enabled).state ? 0x00E676 : 0x8D969F);
+
+  - id: panel_footer_alarm
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return id(panel_ui_ready);
+          then:
             - lvgl.label.update:
                 id: lbl_footer_alarm
                 text: !lambda |-
                   if (!id(panel_budzik_state).has_state()) return std::string("");
                   return id(panel_budzik_state).state == "1970-01-01 00:00:00" ? std::string("") : std::string("\U000F0020");
+
+  - id: panel_footer_timer
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return id(panel_ui_ready);
+          then:
             - lvgl.label.update:
                 id: lbl_footer_timer
                 text: !lambda |-
@@ -860,7 +930,11 @@ script:
           force_refresh: true
       - script.execute: panel_refresh_dom_ui
       - script.execute: panel_refresh_audio_ui
-      - script.execute: panel_refresh_media_list
+      - if:
+          condition:
+            lambda: return id(panel_ui_ready) && id(panel_active_tab_index) == 1 && !lv_obj_has_flag(id(spider_selection_overlay), LV_OBJ_FLAG_HIDDEN);
+          then:
+            - script.execute: panel_refresh_media_list
       - script.execute: panel_refresh_bedroom_ui
       - script.execute: panel_refresh_home_ui
 
@@ -878,18 +952,18 @@ script:
               id(panel_exio_shadow) = state;
               ESP_LOGI("ch32v006", "LCD backlight OFF, brightness=0%%");
             } else {
-              ESP_LOGE("ch32v006", "Nie udaĹ‚o siÄ™ wyĹ‚Ä…czyÄ‡ podĹ›wietlenia, kod=%d", result);
+              ESP_LOGE("ch32v006", "Nie udało się wyłączyć podświetlenia, kod=%d", result);
             }
             return;
           }
 
-          // Suwak 0 wyĹ‚Ä…cza podĹ›wietlenie; 1-100 mapuje niezerowe PWM 1-255.
+          // Suwak 0 wyłącza podświetlenie; 1-100 mapuje niezerowe PWM 1-255.
           const int brightness = requested < 1 ? 1 : (requested > 100 ? 100 : requested);
           const uint8_t pwm_value = static_cast<uint8_t>(1 + ((brightness - 1) * 254 + 49) / 99);
           const uint8_t pwm_bytes[] = {0x05, pwm_value};
           const auto pwm_result = id(bus_internal).write(0x24, pwm_bytes, sizeof(pwm_bytes));
           if (pwm_result != i2c::ERROR_OK) {
-            ESP_LOGE("ch32v006", "Nie udaĹ‚o siÄ™ ustawiÄ‡ PWM podĹ›wietlenia na %d%%, kod=%d", requested, pwm_result);
+            ESP_LOGE("ch32v006", "Nie udało się ustawić PWM podświetlenia na %d%%, kod=%d", requested, pwm_result);
             return;
           }
 
@@ -898,10 +972,10 @@ script:
           const auto output_result = id(bus_internal).write(0x24, output_bytes, sizeof(output_bytes));
           if (output_result == i2c::ERROR_OK) {
             id(panel_exio_shadow) = state;
-            ESP_LOGI("ch32v006", "LCD backlight ON, jasnoĹ›Ä‡=%d%%, PWM=%u, EXIO shadow=%04X",
+            ESP_LOGI("ch32v006", "LCD backlight ON, jasność=%d%%, PWM=%u, EXIO shadow=%04X",
                      requested, pwm_bytes[1], state);
           } else {
-            ESP_LOGE("ch32v006", "Nie udaĹ‚o siÄ™ wĹ‚Ä…czyÄ‡ podĹ›wietlenia, kod=%d", output_result);
+            ESP_LOGE("ch32v006", "Nie udało się włączyć podświetlenia, kod=%d", output_result);
           }
 
   - id: panel_ww_restart
@@ -937,7 +1011,7 @@ script:
                 id: panel_mww
             - logger.log:
                 level: INFO
-                format: "v1.7 WW listening: Alexa / Okay Nabu"
+                format: "v1.18 WW listening: Okay Nabu"
   - id: panel_wake_chime_play
     mode: single
     then:
@@ -946,7 +1020,7 @@ script:
           id(panel_signal_speaker).set_audio_stream_info(audio::AudioStreamInfo(16, 2, 48000));
           id(panel_signal_speaker).start();
           id(panel_speaker).start();
-          ESP_LOGI("panel_audio", "v1.7 WW chime: starting generated two-tone");
+          ESP_LOGI("panel_audio", "v1.18 WW chime: starting generated two-tone");
       - wait_until:
           condition:
             lambda: return id(panel_signal_speaker).is_running() && id(panel_speaker).is_running();
@@ -977,26 +1051,18 @@ script:
                       }
                       const size_t written = id(panel_signal_speaker).play(pcm, sizeof(pcm));
                       if (written != sizeof(pcm)) {
-                        ESP_LOGW("panel_audio", "v1.7 WW chime partial write: %u/1920", unsigned(written));
+                        ESP_LOGW("panel_audio", "v1.18 WW chime partial write: %u/1920", unsigned(written));
                       }
                       id(panel_ww_chime_block) = block + 1;
                   - delay: 10ms
             - speaker.finish: panel_signal_speaker
             - delay: 120ms
-            - logger.log: "v1.7 WW chime: two-tone drained"
+            - logger.log: "v1.18 WW chime: two-tone drained"
           else:
             - speaker.stop: panel_signal_speaker
             - logger.log:
                 level: WARN
-                format: "v1.7 WW chime: speaker start timeout"
-  - id: panel_tts_ui_window
-    mode: restart
-    then:
-      # PrĂłba A/B: LVGL dziaĹ‚a takĹĽe przy starcie TTS.
-      # Bez pause/resume i wymuszanego przez resume odrysowania caĹ‚ego ekranu.
-      - logger.log:
-          level: INFO
-          format: "v1.7 TTS UI test: continuous LVGL, no pause/resume"
+                format: "v1.18 WW chime: speaker start timeout"
   # Reconcile from current inputs, never from the text left on the screen.
   - id: panel_va_status_refresh
     mode: single
@@ -1032,7 +1098,7 @@ script:
               if (display == id(panel_va_display_state)) return false;
               id(panel_va_display_state) = display;
               switch (display) {
-                case 0: id(panel_assist_phase) = "Alexa / Okay Nabu: czuwam"; break;
+                case 0: id(panel_assist_phase) = "Okay Nabu: czuwam"; break;
                 case 1: id(panel_assist_phase) = "Mowa rozpoznana"; break;
                 case 2: id(panel_assist_phase) = "Slucham..."; break;
                 case 3: id(panel_assist_phase) = "Odpowiadam..."; break;
@@ -1040,7 +1106,7 @@ script:
                 case 5: id(panel_assist_phase) = "HA rozlaczone"; break;
                 case 6: id(panel_assist_phase) = "WW wylaczone"; break;
               }
-              ESP_LOGI("va_status", "v1.7 display=%d va=%d end=%d player=%d seen=%d",
+              ESP_LOGI("va_status", "v1.18 display=%d va=%d end=%d player=%d seen=%d",
                        display, running, id(panel_va_run_ended), int(player), id(panel_va_audio_seen));
               return true;
           then:
@@ -1059,10 +1125,10 @@ script:
                 id: lbl_status_va
                 text: !lambda |-
                   switch (id(panel_va_display_state)) {
-                    case 1: return std::string("MYĹšLI");
-                    case 2: return std::string("SĹUCHA");
+                    case 1: return std::string("MYŚLI");
+                    case 2: return std::string("SŁUCHA");
                     case 3: return std::string("ODPOWIADA");
-                    case 4: return std::string("BĹÄ„D");
+                    case 4: return std::string("BŁĄD");
                     case 5: return std::string("HA ?");
                     case 6: return std::string("WW OFF");
                     default: return std::string("CZUWA");
@@ -1087,7 +1153,7 @@ script:
       # A timeout is not proof of completed audio. Keep the last state and report it.
       - logger.log:
           level: WARN
-          format: "v1.7 VA status: 180 s check limit; phase=%d va=%d end=%d player=%d seen=%d"
+          format: "v1.18 VA status: 180 s check limit; phase=%d va=%d end=%d player=%d seen=%d"
           args: ['id(panel_va_event_phase)', 'id(panel_assist).is_running()', 'id(panel_va_run_ended)', 'int(id(spider2_player).state)', 'id(panel_va_audio_seen)']
 
   - id: panel_open_media_list
@@ -1100,7 +1166,7 @@ script:
           id: lbl_spider_selection_title
           text: !lambda |-
             return id(spider_selection_is_radio)
-              ? std::string("RADIO  /  WYBIERZ STACJÄ")
+              ? std::string("RADIO  /  WYBIERZ STACJĘ")
               : std::string("SPOTIFY  /  PLAYLISTY");
       - script.execute: panel_refresh_media_list
       - lvgl.widget.show: spider_selection_overlay
@@ -1132,14 +1198,14 @@ script:
 
                 const char *radio_defaults[] = {
                   "Anty Radio", "Antyradio Hard", "ESKA ROCK", "Radio 357",
-                  "Radio Nowy Ĺšwiat", "Radio Zet", "RMF FM", "TokFM",
-                  "Radio Plus", "PR TRĂ“JKA", "Chilli Zet",
-                  "Zak - stidenckie radio Politechniki ĹĂłdzkiej"
+                  "Radio Nowy Świat", "Radio Zet", "RMF FM", "TokFM",
+                  "Radio Plus", "PR TRÓJKA", "Chilli Zet",
+                  "Zak - stidenckie radio Politechniki Łódzkiej"
                 };
                 const char *playlist_defaults[] = {
                   "Liked Songs hook_mt", "500 Random tracks (from library)",
                   "Folk Metal", "Electro", "Audio test",
-                  "Odkryj w tym tygodniu", "\"LubiÄ™ to\" z radia",
+                  "Odkryj w tym tygodniu", "\"Lubię to\" z radia",
                   "Melodic Death Metal 2020", "Hity z radia 2026",
                   "All favorited tracks"
                 };
@@ -1192,11 +1258,11 @@ script:
           on_success:
             - logger.log:
                 level: INFO
-                format: "Music Assistant: wysĹ‚ano polecenie odtwarzania"
+                format: "Music Assistant: wysłano polecenie odtwarzania"
           on_error:
             - logger.log:
                 level: WARN
-                format: "Music Assistant: nie udaĹ‚o siÄ™ uruchomiÄ‡ pozycji"
+                format: "Music Assistant: nie udało się uruchomić pozycji"
 
   - id: panel_audio_test
     mode: single
@@ -1205,7 +1271,7 @@ script:
           id(panel_signal_speaker).set_audio_stream_info(audio::AudioStreamInfo(16, 2, 48000));
           id(panel_signal_speaker).start();
           id(panel_speaker).start();
-          ESP_LOGI("panel_audio", "v1.7 tone: requested 48000Hz / stereo / 16bit");
+          ESP_LOGI("panel_audio", "v1.18 tone: requested 48000Hz / stereo / 16bit");
       - wait_until:
           condition:
             lambda: return id(panel_signal_speaker).is_running() && id(panel_speaker).is_running();
@@ -1229,53 +1295,53 @@ script:
                       }
                       const size_t written = id(panel_signal_speaker).play(pcm, sizeof(pcm));
                       if (written != sizeof(pcm)) {
-                        ESP_LOGW("panel_audio", "v1.7 tone partial write: %u/1920", unsigned(written));
+                        ESP_LOGW("panel_audio", "v1.18 tone partial write: %u/1920", unsigned(written));
                       }
                   - delay: 10ms
             - speaker.finish: panel_signal_speaker
-            - logger.log: "v1.7 tone: 200ms queued through mixer; source finishing"
+            - logger.log: "v1.18 tone: 200ms queued through mixer; source finishing"
           else:
             - speaker.stop: panel_signal_speaker
             - logger.log:
                 level: WARN
-                format: "v1.7 tone: speaker start timeout"
+                format: "v1.18 tone: speaker start timeout"
 font:
   - file: "gfonts://Roboto"
     id: font_small
     size: 12
-    glyphs: " ()-%/.:Â°0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÄ„Ä†ÄĹĹĂ“ĹšĹąĹ»Ä…Ä‡Ä™Ĺ‚Ĺ„ĂłĹ›ĹşĹĽâ€˘â€“â€”"
+    glyphs: " ()-%/.:°0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzĄĆĘŁŃÓŚŹŻąćęłńóśźż•–—"
   - file: "gfonts://Roboto@500"
     id: font_normal
     size: 16
-    glyphs: " ()-%/.:Â°0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÄ„Ä†ÄĹĹĂ“ĹšĹąĹ»Ä…Ä‡Ä™Ĺ‚Ĺ„ĂłĹ›ĹşĹĽâ€˘â€“â€”"
+    glyphs: " ()-%/.:°0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzĄĆĘŁŃÓŚŹŻąćęłńóśźż•–—"
   - file: "gfonts://Roboto@700"
     id: font_values
     size: 22
-    glyphs: " ()-%/.:Â°0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÄ„Ä†ÄĹĹĂ“ĹšĹąĹ»Ä…Ä‡Ä™Ĺ‚Ĺ„ĂłĹ›ĹşĹĽâ€˘â€“â€”"
+    glyphs: " ()-%/.:°0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzĄĆĘŁŃÓŚŹŻąćęłńóśźż•–—"
   - file: "gfonts://Roboto@700"
     id: font_media_title
     size: 24
-    glyphs: ' !"#$%&''()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~Ä„Ä†ÄĹĹĂ“ĹšĹąĹ»Ä…Ä‡Ä™Ĺ‚Ĺ„ĂłĹ›ĹşĹĽĂ€ĂĂ‚ĂĂ„Ă…Ă†Ă‡ĂĂ‰ĂŠĂ‹ĂŚĂŤĂŽĂŹĂĂ‘Ă’Ă”Ă•Ă–ĂĂ™ĂšĂ›ĂśĂťĂžĂźĂ ĂˇĂ˘ĂŁĂ¤ĂĄĂ¦Ă§Ă¨Ă©ĂŞĂ«Ă¬Ă­Ă®ĂŻĂ°Ă±Ă˛Ă´ĂµĂ¶Ă¸ĂąĂşĂ»Ă˝ĂľĂżÄ€Ä‚ÄÄŚÄŽÄÄ’Ä–ÄšÄžÄ°Ĺ‡ĹĹŚĹ”ĹĹžĹ Ĺ˘Ĺ¤ĹŞĹ®Ĺ°Ĺ˝ÄÄÄ‰ÄŤÄŹÄ‘Ä“Ä—Ä›ÄźÄ±ĹĹ‘ĹŤĹ•Ĺ™ĹźĹˇĹĄĹ«ĹŻĹ±Ĺľâ€žâ€śâ€ťâ€šâ€â€™â€“â€”â€¦'
+    glyphs: ' !"#$%&''()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~ĄĆĘŁŃÓŚŹŻąćęłńóśźżÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòôõöøùúûýþÿĀĂĈČĎĐĒĖĚĞİŇŐŌŔŘŞŠŢŤŪŮŰŽāăĉčďđēėěğıňőōŕřşšťūůűž„“”‚‘’–—…'
   - file: "gfonts://Roboto@500"
     id: font_media_artist
     size: 18
-    glyphs: ' !"#$%&''()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~Ä„Ä†ÄĹĹĂ“ĹšĹąĹ»Ä…Ä‡Ä™Ĺ‚Ĺ„ĂłĹ›ĹşĹĽĂ€ĂĂ‚ĂĂ„Ă…Ă†Ă‡ĂĂ‰ĂŠĂ‹ĂŚĂŤĂŽĂŹĂĂ‘Ă’Ă”Ă•Ă–ĂĂ™ĂšĂ›ĂśĂťĂžĂźĂ ĂˇĂ˘ĂŁĂ¤ĂĄĂ¦Ă§Ă¨Ă©ĂŞĂ«Ă¬Ă­Ă®ĂŻĂ°Ă±Ă˛Ă´ĂµĂ¶Ă¸ĂąĂşĂ»Ă˝ĂľĂżÄ€Ä‚ÄÄŚÄŽÄÄ’Ä–ÄšÄžÄ°Ĺ‡ĹĹŚĹ”ĹĹžĹ Ĺ˘Ĺ¤ĹŞĹ®Ĺ°Ĺ˝ÄÄÄ‰ÄŤÄŹÄ‘Ä“Ä—Ä›ÄźÄ±ĹĹ‘ĹŤĹ•Ĺ™ĹźĹˇĹĄĹ«ĹŻĹ±Ĺľâ€žâ€śâ€ťâ€šâ€â€™â€“â€”â€¦'
+    glyphs: ' !"#$%&''()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~ĄĆĘŁŃÓŚŹŻąćęłńóśźżÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòôõöøùúûýþÿĀĂĈČĎĐĒĖĚĞİŇŐŌŔŘŞŠŢŤŪŮŰŽāăĉčďđēėěğıňőōŕřşšťūůűž„“”‚‘’–—…'
   - file: "gfonts://Roboto@500"
     id: font_media_item
     size: 20
-    glyphs: ' !"#$%&''()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~Ä„Ä†ÄĹĹĂ“ĹšĹąĹ»Ä…Ä‡Ä™Ĺ‚Ĺ„ĂłĹ›ĹşĹĽĂ€ĂĂ‚ĂĂ„Ă…Ă†Ă‡ĂĂ‰ĂŠĂ‹ĂŚĂŤĂŽĂŹĂĂ‘Ă’Ă”Ă•Ă–ĂĂ™ĂšĂ›ĂśĂťĂžĂźĂ ĂˇĂ˘ĂŁĂ¤ĂĄĂ¦Ă§Ă¨Ă©ĂŞĂ«Ă¬Ă­Ă®ĂŻĂ°Ă±Ă˛Ă´ĂµĂ¶Ă¸ĂąĂşĂ»Ă˝ĂľĂżÄ€Ä‚ÄÄŚÄŽÄÄ’Ä–ÄšÄžÄ°Ĺ‡ĹĹŚĹ”ĹĹžĹ Ĺ˘Ĺ¤ĹŞĹ®Ĺ°Ĺ˝ÄÄÄ‰ÄŤÄŹÄ‘Ä“Ä—Ä›ÄźÄ±ĹĹ‘ĹŤĹ•Ĺ™ĹźĹˇĹĄĹ«ĹŻĹ±Ĺľâ€žâ€śâ€ťâ€šâ€â€™â€“â€”â€¦'
+    glyphs: ' !"#$%&''()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~ĄĆĘŁŃÓŚŹŻąćęłńóśźżÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòôõöøùúûýþÿĀĂĈČĎĐĒĖĚĞİŇŐŌŔŘŞŠŢŤŪŮŰŽāăĉčďđēėěğıňőōŕřşšťūůűž„“”‚‘’–—…'
 
   - file: "gfonts://Roboto@700"
     id: font_clock_weekday
     size: 32
-    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÄ„Ä†ÄĹĹĂ“ĹšĹąĹ»Ä…Ä‡Ä™Ĺ‚Ĺ„ĂłĹ›ĹşĹĽ"
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzĄĆĘŁŃÓŚŹŻąćęłńóśźż"
   - file:
       type: gfonts
       family: "Roboto Condensed"
       weight: 700
     id: font_weather_temp
     size: 60
-    glyphs: "0123456789.-Â°C"
+    glyphs: "0123456789.-°C"
   - file:
       type: gfonts
       family: "Roboto Condensed"
@@ -1286,7 +1352,7 @@ font:
   - file: "gfonts://Roboto@700"
     id: font_date
     size: 18
-    glyphs: " -0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÄ„Ä†ÄĹĹĂ“ĹšĹąĹ»Ä…Ä‡Ä™Ĺ‚Ĺ„ĂłĹ›ĹşĹĽ"
+    glyphs: " -0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzĄĆĘŁŃÓŚŹŻąćęłńóśźż"
   - file:
       type: web
       url: https://raw.githubusercontent.com/Templarian/MaterialDesign-Webfont/57b567a/fonts/materialdesignicons-webfont.ttf
@@ -1367,7 +1433,7 @@ lvgl:
     - lcd_display
   touchscreens:
     - touchscreen_id: panel_touch
-  # Po 60 s bez dotyku wrĂłÄ‡ do DOM, jeĹ›li aktywna jest karta AUDIO lub oĹ›wietlenia.
+  # Po 60 s bez dotyku wróć do DOM, jeśli aktywna jest karta AUDIO lub oświetlenia.
   on_idle:
     - timeout: 60s
       then:
@@ -1430,7 +1496,7 @@ lvgl:
             scrollbar_mode: "OFF"
             scrollable: false
             widgets:
-              # Pogoda po lewej: opis wspĂłlny nad ikonÄ… i temperaturÄ….
+              # Pogoda po lewej: opis wspólny nad ikoną i temperaturą.
               - obj:
                   x: 4
                   y: 4
@@ -1447,7 +1513,7 @@ lvgl:
                         align: TOP_MID
                         y: 12
                         width: 236
-                        text: "ĹADOWANIE POGODY"
+                        text: "ŁADOWANIE POGODY"
                         text_font: font_normal
                         text_color: 0x90A4AE
                         text_align: CENTER
@@ -1463,7 +1529,7 @@ lvgl:
                         align: TOP_MID
                         y: 122
                         width: 240
-                        text: "--.-Â°C"
+                        text: "--.-°C"
                         text_font: font_weather_temp
                         text_color: 0xFFFFFF
                         text_align: CENTER
@@ -1478,7 +1544,7 @@ lvgl:
                         x: 12
                         y: 208
                         width: 108
-                        text: "WILGOTNOĹšÄ†"
+                        text: "WILGOTNOŚĆ"
                         text_font: font_small
                         text_color: 0x9E9E9E
                     - label:
@@ -1501,14 +1567,14 @@ lvgl:
                         x: 132
                         y: 229
                         width: 108
-                        text: "--.-Â°C"
+                        text: "--.-°C"
                         text_font: font_values
                         text_color: 0xFFFFFF
                     - label:
                         x: 12
                         y: 265
                         width: 108
-                        text: "CIĹšNIENIE"
+                        text: "CIŚNIENIE"
                         text_font: font_small
                         text_color: 0x9E9E9E
                     - label:
@@ -1535,7 +1601,7 @@ lvgl:
                         text_font: font_values
                         text_color: 0xFFFFFF
 
-              # Zegar klapkowy zajmuje prawÄ… czÄ™Ĺ›Ä‡ pulpitu, data pozostaje pod nim.
+              # Zegar klapkowy zajmuje prawą część pulpitu, data pozostaje pod nim.
               - obj:
                   x: 260
                   y: 4
@@ -1861,7 +1927,7 @@ lvgl:
                     - label:
                         align: BOTTOM_MID
                         y: -4
-                        text: "NASTÄPNY"
+                        text: "NASTĘPNY"
                         text_font: font_small
                         text_color: 0xFFFFFF
                   on_click:
@@ -1872,7 +1938,7 @@ lvgl:
               - label:
                   align: TOP_MID
                   y: 190
-                  text: "WYBIERZ ĹąRĂ“DĹO"
+                  text: "WYBIERZ ŹRÓDŁO"
                   text_font: font_small
                   text_color: 0xAAB2BB
               - button:
@@ -1928,7 +1994,7 @@ lvgl:
                         id: panel_open_media_list
                         is_radio: false
 
-              # Jeden ekran wyboru jest wspĂłĹ‚dzielony przez radio i playlisty.
+              # Jeden ekran wyboru jest współdzielony przez radio i playlisty.
               - obj:
                   id: spider_selection_overlay
                   x: 0
@@ -1945,7 +2011,7 @@ lvgl:
                         id: lbl_spider_selection_title
                         x: 28
                         y: 12
-                        text: "RADIO  /  WYBIERZ STACJÄ"
+                        text: "RADIO  /  WYBIERZ STACJĘ"
                         text_font: font_media_title
                         text_color: 0xFFFFFF
                     - button:
@@ -1997,7 +2063,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2025,7 +2091,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2053,7 +2119,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2081,7 +2147,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2109,7 +2175,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2137,7 +2203,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2165,7 +2231,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2193,7 +2259,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2221,7 +2287,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2249,7 +2315,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2277,7 +2343,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2305,7 +2371,7 @@ lvgl:
                                     align: CENTER
                                     width: 690
                                     long_mode: DOT
-                                    text: "â€”"
+                                    text: "—"
                                     text_font: font_media_item
                                     text_color: 0xFFFFFF
                               on_click:
@@ -2318,7 +2384,7 @@ lvgl:
                                       return id(spider_selection_is_radio)
                                         ? std::string("radio") : std::string("playlist");
                                 - lvgl.widget.hide: spider_selection_overlay
-          - name: "OĹšW. SYPIALNIA"
+          - name: "OŚW. SYPIALNIA"
             id: tab_bedroom_lights
             scrollbar_mode: "OFF"
             scrollable: false
@@ -2338,7 +2404,7 @@ lvgl:
                     - label:
                         x: 16
                         y: 16
-                        text: "OBWODY ĹšWIATĹA W SYPIALNI"
+                        text: "OBWODY ŚWIATŁA W SYPIALNI"
                         text_font: font_small
                         text_color: 0xAAB2BB
                     - button:
@@ -2367,7 +2433,7 @@ lvgl:
                               y: 13
                               width: 350
                               text_align: CENTER
-                              text: "ĹÄ„CZENIE Z HA"
+                              text: "ŁĄCZENIE Z HA"
                               text_font: font_small
                               text_color: 0xAAB2BB
                         on_click:
@@ -2392,7 +2458,7 @@ lvgl:
                               y: -8
                               width: 350
                               text_align: CENTER
-                              text: "TAĹšMA LED"
+                              text: "TAŚMA LED"
                               text_font: font_normal
                               text_color: 0xFFFFFF
                           - label:
@@ -2401,7 +2467,7 @@ lvgl:
                               y: 13
                               width: 350
                               text_align: CENTER
-                              text: "ĹÄ„CZENIE Z HA"
+                              text: "ŁĄCZENIE Z HA"
                               text_font: font_small
                               text_color: 0xAAB2BB
                         on_click:
@@ -2435,7 +2501,7 @@ lvgl:
                               y: 13
                               width: 350
                               text_align: CENTER
-                              text: "ĹÄ„CZENIE Z HA"
+                              text: "ŁĄCZENIE Z HA"
                               text_font: font_small
                               text_color: 0xAAB2BB
                         on_click:
@@ -2519,7 +2585,7 @@ lvgl:
                               y: 13
                               width: 244
                               text_align: CENTER
-                              text: "WSZYSTKIE ĹšWIATĹA"
+                              text: "WSZYSTKIE ŚWIATŁA"
                               text_font: font_small
                               text_color: 0xAAB2BB
                         on_click:
@@ -2576,7 +2642,7 @@ lvgl:
                               y: -8
                               width: 248
                               text_align: CENTER
-                              text: "WYĹÄ„CZ SYPIALNIÄ"
+                              text: "WYŁĄCZ SYPIALNIĘ"
                               text_font: font_normal
                               text_color: 0xFFCDD2
                           - label:
@@ -2584,7 +2650,7 @@ lvgl:
                               y: 13
                               width: 248
                               text_align: CENTER
-                              text: "WyĹ‚Ä…cza wszystkie 3 obwody"
+                              text: "Wyłącza wszystkie 3 obwody"
                               text_font: font_small
                               text_color: 0xE0B8B8
                         on_click:
@@ -2592,7 +2658,7 @@ lvgl:
                               action: light.turn_off
                               data:
                                 entity_id: "light.bedroom_uplights_l2, light.bedroom_uplights_l1, light.bedlamp_1"
-          - name: "OĹšW. W DOMU"
+          - name: "OŚW. W DOMU"
             id: tab_home_lights
             scrollbar_mode: "OFF"
             scrollable: false
@@ -2612,7 +2678,7 @@ lvgl:
                     - label:
                         x: 18
                         y: 18
-                        text: "STAN ĹšWIATEĹ W DOMU"
+                        text: "STAN ŚWIATEŁ W DOMU"
                         text_font: font_normal
                         text_color: 0xFF8A00
                     - button:
@@ -2627,7 +2693,7 @@ lvgl:
                         widgets:
                           - label:
                               align: CENTER
-                              text: "WYĹÄ„CZ CAĹY DOM"
+                              text: "WYŁĄCZ CAŁY DOM"
                               text_font: font_normal
                               text_color: 0xFFCDD2
                         on_click:
@@ -2660,7 +2726,7 @@ lvgl:
                               y: 13
                               width: 180
                               text_align: CENTER
-                              text: "5 obwodĂłw"
+                              text: "5 obwodów"
                               text_font: font_small
                               text_color: 0xAAB2BB
                         on_click:
@@ -2751,7 +2817,7 @@ lvgl:
                               y: -8
                               width: 180
                               text_align: CENTER
-                              text: "PRZEDPOKĂ“J"
+                              text: "PRZEDPOKÓJ"
                               text_font: font_normal
                               text_color: 0xFFFFFF
                           - label:
@@ -2806,7 +2872,7 @@ lvgl:
                               y: -8
                               width: 180
                               text_align: CENTER
-                              text: "ĹAZIENKA"
+                              text: "ŁAZIENKA"
                               text_font: font_normal
                               text_color: 0xFFFFFF
                           - label:
@@ -2814,7 +2880,7 @@ lvgl:
                               y: 13
                               width: 180
                               text_align: CENTER
-                              text: "1 obwĂłd"
+                              text: "1 obwód"
                               text_font: font_small
                               text_color: 0xAAB2BB
                         on_click:
@@ -2847,7 +2913,7 @@ lvgl:
                               y: 13
                               width: 180
                               text_align: CENTER
-                              text: "1 obwĂłd"
+                              text: "1 obwód"
                               text_font: font_small
                               text_color: 0xAAB2BB
                         on_click:
@@ -3041,29 +3107,46 @@ lvgl:
 time:
   - platform: homeassistant
     id: panel_ha_time
+    on_time_sync:
+      then:
+        - script.execute:
+            id: panel_refresh_clock
+            force_refresh: true
+    on_time:
+      - seconds: 0
+        minutes: '*'
+        hours: '*'
+        then:
+          - script.execute:
+              id: panel_refresh_clock
+              force_refresh: false
 
+# After the 180 s monitor timeout, reconcile only pending VA phases.
 interval:
-  - interval: 1s
-    then:
-      - script.execute:
-          id: panel_refresh_clock
-          force_refresh: false
   - interval: 5s
     then:
-      - script.execute: panel_refresh_footer_ui
-      - script.execute: panel_refresh_dom_ui
-      - script.execute: panel_refresh_bedroom_ui
-      - script.execute: panel_refresh_home_ui
+      - if:
+          condition:
+            and:
+              - lambda: return id(panel_ui_ready) && id(panel_ha_connected) && id(panel_va_event_phase) >= 1 && id(panel_va_event_phase) <= 3;
+              - not:
+                  script.is_running: panel_va_status_monitor
+          then:
+            - script.execute: panel_va_status_refresh
 
 binary_sensor:
   - platform: status
-    name: "${friendly_name} dostÄ™pnoĹ›Ä‡ ESPHome"
+    name: "${friendly_name} dostępność ESPHome"
     entity_category: diagnostic
   - platform: homeassistant
     id: panel_entry_open
+    on_state:
+      - script.execute: panel_footer_doors
     entity_id: binary_sensor.door_contactron_contact
   - platform: homeassistant
     id: panel_balcony_open
+    on_state:
+      - script.execute: panel_footer_doors
     entity_id: binary_sensor.balcony_contactron_contact
 
 sensor:
@@ -3087,7 +3170,7 @@ sensor:
         // This single-byte write selects the read address, never changes register data.
         const auto result = id(bus_internal).write_readv(0x55, &registers[i], 1, bytes, sizeof(bytes));
         if (result != i2c::ERROR_OK) {
-          ESP_LOGW("panel_battery", "v1.15 BQ27220 read failed reg=0x%02X error=%d", registers[i], result);
+          ESP_LOGW("panel_battery", "v1.18 BQ27220 read failed reg=0x%02X error=%d", registers[i], result);
           id(panel_battery_voltage).publish_state(NAN);
           id(panel_battery_current).publish_state(NAN);
           id(panel_battery_average_current).publish_state(NAN);
@@ -3121,7 +3204,7 @@ sensor:
         const float estimate = (float(values[1]) - 3200.0f) * 100.0f / 1000.0f;
         voltage_percent = estimate < 0.0f ? 0.0f : (estimate > 100.0f ? 100.0f : estimate);
       }
-      ESP_LOGI("panel_battery", "v1.15 voltage_pct=%.1f%% BQ_SOC=%u%% U=%umV I=%dmA avg=%dmA rem=%umAh FCC=%umAh design=%umAh BS=0x%04X OS=0x%04X present=%d init=%d",
+      ESP_LOGI("panel_battery", "v1.18 voltage_pct=%.1f%% BQ_SOC=%u%% U=%umV I=%dmA avg=%dmA rem=%umAh FCC=%umAh design=%umAh BS=0x%04X OS=0x%04X present=%d init=%d",
                voltage_percent, values[0], values[1], current_ma, average_ma, values[4], values[5], values[6], values[7], values[8], present, initialized);
       return voltage_percent;
     on_value:
@@ -3197,29 +3280,39 @@ sensor:
     update_interval: never
   - platform: homeassistant
     id: panel_weather_temp
+    on_value:
+      - script.execute: panel_refresh_dom_ui
     entity_id: ${weather_entity}
     attribute: temperature
-    unit_of_measurement: "Â°C"
+    unit_of_measurement: "°C"
     accuracy_decimals: 1
   - platform: homeassistant
     id: panel_weather_feels_like
+    on_value:
+      - script.execute: panel_refresh_dom_ui
     entity_id: sensor.dom_apparent_temperature
-    unit_of_measurement: "Â°C"
+    unit_of_measurement: "°C"
     accuracy_decimals: 1
   - platform: homeassistant
     id: panel_weather_humidity
+    on_value:
+      - script.execute: panel_refresh_dom_ui
     entity_id: ${weather_entity}
     attribute: humidity
     unit_of_measurement: "%"
     accuracy_decimals: 0
   - platform: homeassistant
     id: panel_weather_pressure
+    on_value:
+      - script.execute: panel_refresh_dom_ui
     entity_id: ${weather_entity}
     attribute: pressure
     unit_of_measurement: hPa
     accuracy_decimals: 0
   - platform: homeassistant
     id: panel_weather_wind
+    on_value:
+      - script.execute: panel_refresh_dom_ui
     entity_id: ${weather_entity}
     attribute: wind_speed
     unit_of_measurement: "km/h"
@@ -3242,7 +3335,9 @@ sensor:
 
   - platform: wifi_signal
     id: panel_wifi_signal
-    name: "${friendly_name} siĹ‚a Wi-Fi"
+    on_value:
+      - script.execute: panel_footer_wifi
+    name: "${friendly_name} siła Wi-Fi"
     entity_category: diagnostic
     update_interval: 30s
 
@@ -3270,82 +3365,120 @@ text_sensor:
     on_value:
       then:
         - script.execute: panel_refresh_audio_ui
-  # Opcje z edytowalnych helperĂłw HA, stan rozdzielany znakiem ~.
+  # Opcje z edytowalnych helperów HA, stan rozdzielany znakiem ~.
   - platform: homeassistant
     id: spider_radio_options
     entity_id: sensor.sodom_panel_7c_radio_options
     internal: true
     on_value:
       then:
-        - script.execute: panel_refresh_media_list
+        - if:
+            condition:
+              lambda: return id(panel_ui_ready) && id(panel_active_tab_index) == 1 && id(spider_selection_is_radio) && !lv_obj_has_flag(id(spider_selection_overlay), LV_OBJ_FLAG_HIDDEN);
+            then:
+              - script.execute: panel_refresh_media_list
   - platform: homeassistant
     id: spider_playlist_options
     entity_id: sensor.sodom_panel_7c_playlist_options
     internal: true
     on_value:
       then:
-        - script.execute: panel_refresh_media_list
+        - if:
+            condition:
+              lambda: return id(panel_ui_ready) && id(panel_active_tab_index) == 1 && !id(spider_selection_is_radio) && !lv_obj_has_flag(id(spider_selection_overlay), LV_OBJ_FLAG_HIDDEN);
+            then:
+              - script.execute: panel_refresh_media_list
   - platform: homeassistant
     id: panel_weather_condition
+    on_value:
+      - script.execute: panel_refresh_dom_ui
     entity_id: ${weather_entity}
   - platform: homeassistant
     id: panel_budzik_state
+    on_value:
+      - script.execute: panel_footer_alarm
     entity_id: input_datetime.budzik
     internal: true
   - platform: homeassistant
     id: panel_timer_state
+    on_value:
+      - script.execute: panel_footer_timer
     entity_id: timer.minutnik
     internal: true
   - platform: homeassistant
     id: panel_home_state
+    on_value:
+      - script.execute: panel_footer_home
     entity_id: sensor.stan_domu
   - platform: homeassistant
     id: panel_home_state_detail
     entity_id: sensor.stan_domu_opis
   - platform: homeassistant
     id: panel_infra_state
+    on_value:
+      - script.execute: panel_footer_infra
     entity_id: sensor.stan_infrastruktury
   - platform: homeassistant
     id: panel_alarm_state
     entity_id: alarm_control_panel.alarm_dom
   - platform: homeassistant
     id: panel_light_bed_kula
+    on_value:
+      - script.execute: panel_refresh_bedroom_ui
     entity_id: light.bedroom_uplights_l2
     internal: true
   - platform: homeassistant
     id: panel_light_bed_led
+    on_value:
+      - script.execute: panel_refresh_bedroom_ui
     entity_id: light.bedroom_uplights_l1
     internal: true
   - platform: homeassistant
     id: panel_light_bed_lamp
+    on_value:
+      - script.execute: panel_refresh_bedroom_ui
     entity_id: light.bedlamp_1
     internal: true
   - platform: homeassistant
     id: panel_light_home_salon
+    on_value:
+      - script.execute: panel_refresh_home_ui
     entity_id: light.swiatlo_w_salonie
     internal: true
   - platform: homeassistant
     id: panel_light_home_studio
+    on_value:
+      - script.execute: panel_refresh_home_ui
     entity_id: light.swiatlo_w_studio
     internal: true
   - platform: homeassistant
     id: panel_light_home_hall_1
+    on_value:
+      - script.execute: panel_refresh_home_ui
     entity_id: light.hall_l1
     internal: true
   - platform: homeassistant
     id: panel_light_home_hall_2
+    on_value:
+      - script.execute: panel_refresh_home_ui
     entity_id: light.hall_l2
     internal: true
   - platform: homeassistant
     id: panel_light_home_hall_3
+    on_value:
+      - script.execute: panel_refresh_home_ui
     entity_id: light.hall_3
     internal: true
   - platform: homeassistant
     id: panel_light_home_bathroom
+    on_value:
+      - script.execute: panel_refresh_home_ui
     entity_id: light.bathroom
     internal: true
   - platform: homeassistant
     id: panel_light_home_wc
+    on_value:
+      - script.execute: panel_refresh_home_ui
     entity_id: light.wc
     internal: true
   - platform: debug
@@ -3353,7 +3486,7 @@ text_sensor:
       name: "${friendly_name} przyczyna restartu"
   - platform: template
     name: "${friendly_name} wersja projektu"
-    lambda: 'return {"1.15-battery-sleep-esphome-2026.10"};'
+    lambda: 'return {"1.18"};'
     update_interval: 60s
   - platform: wifi_info
     ip_address:
@@ -3382,14 +3515,13 @@ micro_wake_word:
   stop_after_detection: true
   vad:
   models:
-    - model: alexa
-      id: panel_model_alexa
+    # Single built-in model avoids ring-buffer starvation; swap in a custom JSON/tflite model if desired.
     - model: okay_nabu
       id: panel_model_okay_nabu
   on_wake_word_detected:
     - logger.log:
         level: INFO
-        format: "v1.7 WW detected: %s"
+        format: "v1.18 WW detected: %s"
         args: [wake_word.c_str()]
     # Pierwszy sygnal lokalny; kolejne tury sygnalizuje HA.
     - script.execute: panel_wake_chime_play
@@ -3404,7 +3536,7 @@ micro_wake_word:
         then:
           - logger.log:
               level: WARN
-              format: "v1.15 WW chime: audio drain timeout, starting Assist"
+              format: "v1.18 WW chime: audio drain timeout, starting Assist"
     - delay: 80ms
     - voice_assistant.start:
         id: panel_assist
@@ -3418,15 +3550,19 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     icon: mdi:microphone-message
     on_turn_on:
+      - script.execute: panel_footer_mic
+      - script.execute: panel_va_status_refresh
       - script.execute: panel_ww_restart
     on_turn_off:
+      - script.execute: panel_footer_mic
+      - script.execute: panel_va_status_refresh
       - script.stop: panel_ww_restart
       - micro_wake_word.stop:
           id: panel_mww
 
 number:
   - platform: template
-    name: "JasnoĹ›Ä‡ podĹ›wietlenia LCD"
+    name: "Jasność podświetlenia LCD"
     id: panel_lcd_brightness
     icon: mdi:brightness-6
     entity_category: config
@@ -3446,27 +3582,7 @@ number:
               - script.execute: panel_apply_backlight
 
   - platform: template
-    name: "CzuĹ‚oĹ›Ä‡ wybudzania Alexa"
-    id: panel_wake_sensitivity_alexa
-    icon: mdi:ear-hearing
-    entity_category: config
-    mode: slider
-    min_value: 1
-    max_value: 15
-    step: 1
-    initial_value: 9
-    optimistic: true
-    restore_value: true
-    on_value:
-      then:
-        - lambda: |-
-            const float cutoff = 1.0f - (x * 0.01f);
-            id(panel_model_alexa).set_probability_cutoff(
-              static_cast<uint8_t>((cutoff * 255.0f) + 0.5f)
-            );
-
-  - platform: template
-    name: "CzuĹ‚oĹ›Ä‡ wybudzania Okay Nabu"
+    name: "Czułość wybudzania Okay Nabu"
     id: panel_wake_sensitivity_okay_nabu
     icon: mdi:ear-hearing
     entity_category: config
